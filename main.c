@@ -5,11 +5,16 @@
 static GtkIMContext* context;
 static GtkWidget* textView;
 static GtkWidget* textScroller;
-static bool needToScroll = false;
+static GtkWidget* logEventsToggle;
+static bool needToScroll;
 static bool indent;
 
 static void append_to_text_view(const char* fmt, ...) __attribute__ ((format(printf, 1, 2)));
 static void append_to_text_view(const char* fmt, ...) {
+	if (!gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(logEventsToggle))) {
+		return;
+	}
+
 	GtkTextBuffer* buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(textView));
 	char* text = NULL;
 	va_list args;
@@ -27,7 +32,7 @@ static void append_to_text_view(const char* fmt, ...) {
 }
 
 static void key_event_handler(GtkWidget* self, GdkEventKey* event, gpointer data) {
-	append_to_text_view("%s keyval=%-6u keycode=%-3u state=0x%-8X time=%u\n",
+	append_to_text_view("%s keyval=%-5u keycode=%-3u state=0x%-8X time=%u\n",
 		event->type == GDK_KEY_PRESS ? "press  " : "release",
 		event->keyval,
 		event->hardware_keycode,
@@ -59,7 +64,7 @@ static void preedit_handler(GtkIMContext* self, const char* type) {
 	PangoAttrList* attrs = NULL;
 	int cursor_pos = 0;
 	gtk_im_context_get_preedit_string(context, &str, &attrs, &cursor_pos);
-	append_to_text_view("preedit-%-7s \"%s\"\n", type, str);
+	append_to_text_view("preedit-%-7s \"%s\" cursor=%d\n", type, str, cursor_pos);
 	g_free(str);
 	pango_attr_list_unref(attrs);
 }
@@ -78,16 +83,24 @@ static void activate(GtkApplication* app, gpointer data) {
 	gtk_container_add(GTK_CONTAINER(rootBox), optionsBox);
 	GtkWidget* contextIDLabel = gtk_label_new("");
 	gtk_container_add(GTK_CONTAINER(optionsBox), contextIDLabel);
-	GtkWidget* enabledButton = gtk_check_button_new_with_label("Log events");
-	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(enabledButton), TRUE);
-	gtk_container_add(GTK_CONTAINER(optionsBox), enabledButton);
+	logEventsToggle = gtk_check_button_new_with_label("Log events");
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(logEventsToggle), TRUE);
+	gtk_container_add(GTK_CONTAINER(optionsBox), logEventsToggle);
 
 	textScroller = gtk_scrolled_window_new(NULL, NULL);
 	gtk_container_add(GTK_CONTAINER(rootBox), textScroller);
 	gtk_widget_set_hexpand(textScroller, TRUE);
 	textView = gtk_text_view_new();
 	gtk_text_view_set_editable(GTK_TEXT_VIEW(textView), FALSE);
-	gtk_text_view_set_monospace(GTK_TEXT_VIEW(textView), TRUE);
+
+	GtkCssProvider* cssProvider = gtk_css_provider_new();
+	gtk_css_provider_load_from_data(cssProvider, "textview{font-family:monospace;}", -1, NULL);
+	// Annoyingly, this doesn't work for some themes:
+	//gtk_text_view_set_monospace(GTK_TEXT_VIEW(textView), TRUE);
+	gtk_style_context_add_provider(
+		gtk_widget_get_style_context(textView),
+		GTK_STYLE_PROVIDER(cssProvider),
+		GTK_STYLE_PROVIDER_PRIORITY_USER);
 	gtk_container_add(GTK_CONTAINER(textScroller), textView);
 
 	g_signal_connect(textView, "key-press-event", G_CALLBACK(key_event_handler), NULL);

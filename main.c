@@ -69,6 +69,19 @@ static void preedit_handler(GtkIMContext* self, const char* type) {
 	pango_attr_list_unref(attrs);
 }
 
+static void reset_handler(GtkButton* self, gpointer data) {
+	append_to_text_view("reset\n");
+	indent = true;
+	gtk_im_context_reset(context);
+	indent = false;
+	append_to_text_view("  end reset\n");
+}
+
+static void clear_handler(GtkButton* self, gpointer data) {
+	GtkTextBuffer* buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(textView));
+	gtk_text_buffer_set_text(buffer, "", 0);
+}
+
 static void activate(GtkApplication* app, gpointer data) {
 	GtkWidget* window = gtk_application_window_new(app);
 
@@ -87,6 +100,14 @@ static void activate(GtkApplication* app, gpointer data) {
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(logEventsToggle), TRUE);
 	gtk_container_add(GTK_CONTAINER(optionsBox), logEventsToggle);
 
+	GtkWidget* resetButton = gtk_button_new_with_label("Reset IM context");
+	gtk_container_add(GTK_CONTAINER(optionsBox), resetButton);
+	g_signal_connect(resetButton, "clicked", G_CALLBACK(reset_handler), NULL);
+
+	GtkWidget* clearButton = gtk_button_new_with_label("Clear log");
+	gtk_container_add(GTK_CONTAINER(optionsBox), clearButton);
+	g_signal_connect(clearButton, "clicked", G_CALLBACK(clear_handler), NULL);
+
 	textScroller = gtk_scrolled_window_new(NULL, NULL);
 	gtk_container_add(GTK_CONTAINER(rootBox), textScroller);
 	gtk_widget_set_hexpand(textScroller, TRUE);
@@ -102,10 +123,10 @@ static void activate(GtkApplication* app, gpointer data) {
 		GTK_STYLE_PROVIDER(cssProvider),
 		GTK_STYLE_PROVIDER_PRIORITY_USER);
 	gtk_container_add(GTK_CONTAINER(textScroller), textView);
-
-	g_signal_connect(textView, "key-press-event", G_CALLBACK(key_event_handler), NULL);
-	g_signal_connect(textView, "key-release-event", G_CALLBACK(key_event_handler), NULL);
 	gtk_widget_add_tick_callback(textView, scroll_if_needed, NULL, NULL);
+
+	g_signal_connect(window, "key-press-event", G_CALLBACK(key_event_handler), NULL);
+	g_signal_connect(window, "key-release-event", G_CALLBACK(key_event_handler), NULL);
 
 	gtk_widget_show_all(window);
 

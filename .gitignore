@@ -1,0 +1,7 @@
+compile_commands.json
+*.cmake
+CMakeFiles
+CMakeCache.txt
+Makefile
+gtkimlog
+.cache
